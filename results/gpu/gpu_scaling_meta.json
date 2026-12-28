@@ -1,0 +1,12 @@
+{
+  "device": "Tesla T4",
+  "vram_gib": 14.56,
+  "n_hours": 8760,
+  "dtype": "float32",
+  "cumsum_dtype": "float64",
+  "lag": 24,
+  "window": 24,
+  "warmup_runs": 1,
+  "timed_runs": 3,
+  "metric": "min_ms"
+}
