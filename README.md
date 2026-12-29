@@ -1,122 +1,79 @@
 # GeoGPU-Bench
 
-**CPU vs GPU benchmarking for environmental and geoanthropological time-series workflows.**
+CPU vs. GPU benchmarking prototype for environmental and geoanthropological time-series workflows.
 
-GeoGPU-Bench is a personal research software project exploring GPU-accelerated computing for scientific time-series workflows. It implements and benchmarks feature extraction on synthetic environmental time-series data using CPU (NumPy) and GPU (PyTorch with CUDA).
+`GeoGPU-Bench` is an exploratory, AI-assisted personal research software project investigating GPU-accelerated feature extraction on synthetic environmental time-series data using CPU (NumPy) and GPU (PyTorch with CUDA). Inspired by lag and rolling-window feature engineering from my B.Sc. Physics thesis, it focuses on understanding performance trade-offs, numerical consistency, VRAM usage, and host-device transfer overhead rather than production-grade kernel engineering.
 
-The project is inspired by lag and rolling-window feature engineering from my B.Sc. Physics thesis and aims to explore performance, numerical consistency, memory usage, and data-transfer overhead in GPU-accelerated scientific computing.
+> **Authorship & Scope Note:** This repository is a learning and prototyping exercise built with LLM assistance for code drafting and iteration. My primary contributions are experimental design, benchmark interpretation, transfer-overhead analysis, and numerical validation; I do not claim production expertise in writing custom CUDA kernels from scratch.
 
 ## Project Objectives
 
-- Implement a CPU reference for time-series feature extraction.
-- Port the computation to a GPU using PyTorch and CUDA.
-- Compare CPU and GPU execution times across increasing dataset sizes.
-- Measure host-to-device (H2D), GPU computation, and device-to-host (D2H) transfer times.
-- Monitor GPU memory consumption.
-- Check numerical consistency between CPU and GPU outputs.
-- Identify potential performance bottlenecks.
+- Build a CPU baseline for environmental time-series feature extraction.
+- Evaluate an AI-assisted GPU prototype in PyTorch/CUDA and compare execution times across dataset scales.
+- Separate host-to-device (H2D), GPU compute, and device-to-host (D2H) timings.
+- Monitor peak GPU memory (VRAM) consumption.
+- Verify numerical consistency between CPU and GPU outputs.
+- Identify primary performance bottlenecks.
 
 ## Implemented Features
 
-The benchmark processes synthetic environmental time-series data with 8,760 hourly observations per site.
+The benchmark generates synthetic environmental time-series data with **8,760 hourly observations per site** and computes:
 
-Two features are calculated:
+- **24-hour lag:** value from 24 time steps earlier.
+- **24-hour rolling mean:** moving average over a 24-hour window (using `float64` accumulation inside cumulative sums over `float32` inputs/outputs).
 
-- **24-hour lag:** retrieves the value from 24 time steps earlier.
-- **24-hour rolling mean:** calculates a moving average over a 24-hour window.
+## Implementations & Environment
 
-### Implementations
+| Component | Details |
+| :--- | :--- |
+| CPU reference | Python, NumPy (benchmarked separately; exact versions in notebook) |
+| GPU prototype | PyTorch with CUDA (cumulative sums for rolling-mean calculation) |
+| Data generation | NumPy (synthetic series) |
+| Analysis & plots | Python, Pandas, Matplotlib |
+| GPU hardware | NVIDIA Tesla T4 (~14.56 GiB VRAM) in Google Colab |
 
-| Component | Technology |
-|---|---|
-| CPU reference | Python, NumPy |
-| GPU implementation | PyTorch with CUDA |
-| GPU hardware | NVIDIA Tesla T4 |
-| Data generation | NumPy |
-| Benchmark analysis and visualization | Python, Pandas, Matplotlib |
-
-The GPU implementation uses CUDA-enabled PyTorch operations, including cumulative sums for rolling-window calculations.
-
-## Benchmark Environment
-
-The experiments were conducted using Google Colab.
-
-**GPU environment**
-- GPU: NVIDIA Tesla T4
-- Available GPU memory: approximately 14.56 GiB
-- CUDA: available through the Colab GPU runtime
-- GPU framework: PyTorch
-
-**CPU reference environment**
-
-The CPU implementation was benchmarked separately from the GPU experiment. Environment and package information are documented in the corresponding notebook.
-
-Exact software versions and hardware information should be recorded alongside the benchmark results for reproducibility.
+Exact package versions, driver details, and runtime metadata should be logged alongside future runs for full reproducibility.
 
 ## Benchmark Methodology
 
-The implementations were evaluated using four dataset sizes:
+Evaluated across four scales (**100, 500, 2,000, and 5,000 sites**, each with 8,760 hourly steps) using CUDA events and synchronization to account for asynchronous execution:
 
-- 100 sites
-- 500 sites
-- 2,000 sites
-- 5,000 sites
-
-Each site contains 8,760 hourly observations.
-
-The GPU benchmark separates execution time into:
-
-- **H2D:** transfer from host memory to GPU memory.
-- **Compute:** GPU feature calculation.
-- **D2H:** transfer of results back to host memory.
-- **End-to-end:** total GPU execution time, including transfers.
-
-CUDA events and synchronization are used for GPU timing to account for asynchronous CUDA execution.
-
-Peak GPU memory consumption is also recorded.
+- **H2D:** host-to-GPU transfer time.
+- **Compute:** GPU feature calculation time.
+- **D2H:** GPU-to-host transfer time.
+- **End-to-end:** total GPU time including transfers (`H2D + Compute + D2H`).
+- **Speedup:** `CPU time / GPU end-to-end time`.
+- **Peak VRAM:** maximum allocated GPU memory during the run.
 
 ## Results
 
-### CPU vs GPU performance
+### CPU vs. GPU Performance
 
-| Sites | CPU (ms) | GPU compute (ms) | GPU end-to-end (ms) | Speedup |
-|---:|---:|---:|---:|---:|
+| Sites | CPU (ms) | GPU Compute (ms) | GPU End-to-End (ms) | Speedup |
+| ---: | ---: | ---: | ---: | ---: |
 | 100 | 12.28 | 0.77 | 3.67 | 3.35x |
 | 500 | 104.00 | 2.82 | 15.13 | 6.87x |
 | 2,000 | 526.64 | 10.37 | 113.07 | 4.66x |
 | 5,000 | 942.23 | 24.67 | 281.14 | 3.35x |
 
-Speedup is calculated as CPU execution time divided by GPU end-to-end execution time.
-
-The GPU implementation outperformed the CPU reference across all tested dataset sizes, including host-to-device and device-to-host transfers.
-
-### GPU transfer and computation breakdown
+### GPU Transfer & Compute Breakdown
 
 | Sites | H2D (ms) | Compute (ms) | D2H (ms) | Total (ms) | Peak VRAM (MiB) |
-|---:|---:|---:|---:|---:|---:|
+| ---: | ---: | ---: | ---: | ---: | ---: |
 | 100 | 0.98 | 0.77 | 1.91 | 3.67 | 36.7 |
 | 500 | 3.86 | 2.82 | 8.45 | 15.13 | 186.1 |
 | 2,000 | 15.03 | 10.37 | 87.68 | 113.07 | 736.5 |
 | 5,000 | 37.16 | 24.67 | 219.31 | 281.14 | 1840.5 |
 
-### Performance observations
+### Key Observations
 
-The experiments show that:
-
-- GPU execution is faster than the CPU reference for all tested dataset sizes.
-- GPU speedup does not increase monotonically with dataset size.
-- Device-to-host transfers become a significant component of total GPU execution time at larger scales.
-- At 5,000 sites, D2H transfer time dominates the GPU execution breakdown.
-
-These results suggest that data movement is an important performance limitation in the current implementation.
-
-Keeping intermediate data on the GPU and reducing unnecessary transfers are potential optimization strategies for future work.
+- End-to-end GPU execution is faster than the NumPy baseline across all tested sizes, though speedup is non-monotonic.
+- At 5,000 sites, D2H transfer dominates total GPU time (~78% of end-to-end runtime), making data movement the main bottleneck in this prototype.
+- Keeping intermediate tensors resident on GPU and reducing round-trips are the clearest next levers.
 
 ## Numerical Validation
 
-The project includes CPU/GPU output comparisons to check numerical consistency for the lag and rolling-mean features.
-
-The cumulative sum used in the GPU rolling-mean implementation uses float64 accumulation, while the input and output data use float32.
+CPU and GPU outputs are compared for both lag and rolling-mean features. Using `float64` accumulation inside the rolling-mean cumulative sum helps mitigate rounding drift relative to `float32` inputs/outputs.
 
 ## Repository Structure
 
@@ -132,34 +89,18 @@ GeoGPU-Bench/
 └── results/
     ├── cpu/
     ├── gpu/
-    └── cpu_gpu_comparison.png
-```
-
+   └── cpu_gpu_comparison.png
+```    
 ## Reproducibility
 
-The notebooks contain the data generation, CPU and GPU implementations, benchmarking procedures, and result analysis.
+Requires a CUDA-capable GPU (tested on Colab T4):
 
-To reproduce the experiments:
+1. Run `notebooks/geocpu.ipynb` to generate the CPU baseline.
+2. Run `notebooks/geogpu.ipynb` on a GPU runtime for the PyTorch/CUDA benchmark.
+3. Run `notebooks/Results_Visualization.ipynb` to aggregate results and regenerate `results/cpu_gpu_comparison.png`.
 
-1. Open `notebooks/geocpu.ipynb` and execute the CPU benchmark.
-2. Open `notebooks/geogpu.ipynb` in a Google Colab GPU runtime and execute the GPU benchmark.
-3. Run `notebooks/Results_Visualization.ipynb` to load the saved results and generate the CPU/GPU comparison.
+## Limitations & Future Work
 
-A CUDA-capable NVIDIA GPU is required to reproduce the GPU experiment.
-
-## Limitations and Future Work
-
-This project is an initial GPU-porting and benchmarking prototype.
-
-Potential extensions include:
-
-- Testing larger datasets and additional scaling scenarios.
-- Reducing host-device data transfers.
-- Exploring custom GPU kernels with Numba CUDA or CUDA C++.
-- Profiling GPU execution in greater detail.
-- Evaluating performance on HPC systems using Slurm.
-- Exploring GPU acceleration for additional scientific workloads.
-
-## Author
-
-Personal research software project developed to explore GPU-accelerated scientific computing, performance benchmarking, and reproducible computational workflows.
+- Synthetic data and single-GPU Colab runs (no multi-node or Slurm HPC evaluation yet).
+- No custom kernels (Numba CUDA / CUDA C++) or low-level Nsight profiling yet.
+- Future steps: test larger scales, minimize H2D/D2H transfers, add automated environment/version logging, and evaluate workflows on HPC infrastructure.
